@@ -1,36 +1,99 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vuelos MEX→MAD
 
-## Getting Started
+App de monitoreo de precios de vuelos Mexico-Madrid para planificar una mudanza familiar (2026). Rastrea 5 rutas, compara 3 estrategias de compra y muestra el historial de precios.
 
-First, run the development server:
+## Rutas monitoreadas
+
+| ID | Ruta | Tipo | Pasajeros | Fechas |
+|----|------|------|-----------|--------|
+| R1 | MEX→MAD | ida | 1 adulto | Mar 2026 |
+| R2 | MAD→MEX | ida | 1 adulto | Ago 2026 |
+| R3 | MEX→MAD | ida | 1 adulto + 2 niños | Ago 2026 |
+| R4 | MEX→MAD | ida | 1 adulto | Nov-Dic 2026 |
+| R5 | MEX→MAD | redondo | 1 adulto | Mar→Ago 2026 |
+
+## Estrategias de compra
+
+- **A** (todo one-way): R1 + R2 + R3 + R4
+- **B** (redondo + one-ways): R5 + R3 + R4
+- **C** (redondo + grupo agosto): R5 + R3 + R4
+
+## Stack
+
+- **Next.js 16** con App Router
+- **SQLite** + **Drizzle ORM** (WAL mode)
+- **Recharts** para graficas de precios
+- **Playwright** para scraping de Google Flights
+- **Tailwind CSS 4**
+- Auth con JWT (jose)
+
+## Setup
 
 ```bash
+# Instalar dependencias
+npm install
+
+# Configurar variables de entorno
+cp .env.example .env.local
+# Editar .env.local con tus credenciales
+
+# Crear la base de datos y datos iniciales
+npx drizzle-kit push
+npm run db:seed
+
+# Scrape de precios reales (opcional)
+npx playwright install chromium
+node scripts/scrape-all.mjs
+
+# Desarrollo
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Produccion
+npm run build
+npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Variables de entorno
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Ver `.env.example`. Las unicas requeridas son:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `AUTH_USER` — usuario para login
+- `AUTH_PASSWORD` — contrasena para login
+- `AUTH_SECRET` — secret para JWT (`openssl rand -hex 32`)
 
-## Learn More
+## Endpoints API
 
-To learn more about Next.js, take a look at the following resources:
+| Endpoint | Metodo | Descripcion |
+|----------|--------|-------------|
+| `/api/routes` | GET | Listar rutas con precio mas reciente |
+| `/api/routes/[id]` | GET | Detalle de ruta + historial |
+| `/api/prices` | POST | Agregar precio manualmente |
+| `/api/strategies` | GET | Comparacion de estrategias |
+| `/api/scrape` | GET | Scrape Google Flights (todas las rutas) |
+| `/api/scrape?route=R1` | GET | Scrape una ruta especifica |
+| `/api/cron/fetch-prices` | GET | Fetch via Amadeus API (requiere keys) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Estructura
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/
+    page.tsx                    # Dashboard
+    routes/[id]/page.tsx        # Detalle de ruta + grafica
+    strategy/page.tsx           # Comparador de estrategias
+    login/page.tsx              # Login
+    api/                        # API routes
+  lib/
+    db/schema.ts                # Schema Drizzle (5 tablas)
+    db/index.ts                 # Conexion SQLite
+    db/seed.ts                  # Datos iniciales
+    strategies/calculator.ts    # Motor de comparacion
+    scraper/google-flights.ts   # Scraper Playwright
+    scraper/selectors.ts        # Selectores CSS (facil de actualizar)
+    amadeus/                    # Cliente Amadeus (skeleton)
+    auth.ts                     # Autenticacion JWT
+  components/                   # Componentes UI
+  middleware.ts                 # Auth middleware
+scripts/
+  scrape-all.mjs                # Scrape standalone
+```
